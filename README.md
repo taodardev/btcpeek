@@ -321,8 +321,8 @@ go test -race ./...
 go test -bench=. ./service ./client
 ```
 
-Optional live smoke tests hit the public Binance and Bybit endpoints and are
-excluded from the default test run:
+Optional live smoke tests hit the public Binance, Bybit, OKX, Kraken and
+Coinbase Exchange endpoints and are excluded from the default test run:
 
 ```sh
 go test -tags=live ./provider/...

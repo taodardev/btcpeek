@@ -29,7 +29,7 @@ Windows:
 
 `daemon.ListenAndServe` takes an exclusive instance lock on every start,
 generates a random token, publishes the endpoint metadata atomically, and
-removes it on shutdown. Every `GET` request, including `/healthz`, must send:
+removes it on shutdown.
 
 The lock is advisory and crash-safe. On Unix it is a `flock` released by the
 kernel if the daemon is killed, so the (empty) `btcpeek.lock` file persists and
@@ -37,6 +37,8 @@ is reused by the next start; on Windows a stale lock left by a crash is
 reclaimed on the next start by checking the recorded owner PID. A daemon still
 running an older binary does not take the lock and is therefore not detected:
 during a binary upgrade, stop the running daemon first.
+
+Every `GET` request, including `/healthz`, must send:
 
 ```text
 X-Btcpeek-Token: <token>
