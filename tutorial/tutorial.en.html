@@ -40,7 +40,7 @@
 <header>
   <p class="kicker">btcpeek · Market data engine</p>
   <h1>Usage Guide</h1>
-  <p>Go CLI for Bitcoin prices and candles from public APIs (Binance, Bybit, OKX, Kraken and Coinbase Exchange), with caching, an optional daemon and a local API. Version 0.5.0.</p>
+  <p>Go CLI for Bitcoin prices and candles from public APIs (Binance, Bybit, OKX, Kraken, Coinbase Exchange and Bitstamp), with caching, an optional daemon and a local API. Version 0.6.0.</p>
 </header>
 
 <h2>1. What is btcpeek</h2>
@@ -115,14 +115,14 @@ btcpeek help</code></pre>
 <pre><code>{
   "default_symbol": "BTCUSDT",
   "watch_symbols": ["BTCUSDT", "ETHUSDT"],
-  "providers": ["binance", "bybit", "okx", "kraken", "coinbase"],
+  "providers": ["binance", "bybit", "okx", "kraken", "coinbase", "bitstamp"],
   "cache_ttl": "30s"
 }</code></pre>
 <table>
   <tr><th>Field</th><th>Description</th></tr>
   <tr><td><code>default_symbol</code></td><td>Pair used when <code>--symbol</code> is omitted. Defaults to <code>BTCUSDT</code>.</td></tr>
   <tr><td><code>watch_symbols</code></td><td>Optional; defaults to <code>[default_symbol]</code>. The daemon prefetches them and <code>warm</code> refreshes them.</td></tr>
-  <tr><td><code>providers</code></td><td>Priority list. Values: <code>binance</code>, <code>bybit</code>, <code>okx</code>, <code>kraken</code>, <code>coinbase</code>. Defaults to <code>["binance"]</code>. An unknown name is a configuration error.</td></tr>
+  <tr><td><code>providers</code></td><td>Priority list. Values: <code>binance</code>, <code>bybit</code>, <code>okx</code>, <code>kraken</code>, <code>coinbase</code>, <code>bitstamp</code>. Defaults to <code>["binance"]</code>. An unknown name is a configuration error.</td></tr>
   <tr><td><code>cache_ttl</code></td><td>Go duration (e.g. <code>30s</code>, <code>2m</code>, <code>1h</code>), not negative. <code>0s</code> disables fresh caching and prefetch; stale data remains available as a last resort.</td></tr>
 </table>
 <p>Symbols are trimmed and uppercased; <code>watch_symbols</code> is deduplicated.</p>
@@ -168,6 +168,7 @@ curl --unix-socket "$XDG_RUNTIME_DIR/btcpeek/btcpeek.sock" \
   <tr><td><code>okx</code></td><td>v5 API (<code>www.okx.com</code>). Hyphenated symbols (<code>BTCUSDT</code> → <code>BTC-USDT</code>). Up to 100 candles per page with pagination. Rate limit 429/403 and code 50011.</td></tr>
   <tr><td><code>kraken</code></td><td>Public API. Symbol mapping <code>BTCUSDT</code> → <code>XBTUSDT</code>. Returns at most the last 720 candles per interval. Does not support <code>2h</code>, <code>6h</code> or <code>1M</code>.</td></tr>
   <tr><td><code>coinbase</code></td><td>Coinbase Exchange public API (<code>api.exchange.coinbase.com</code>). Symbol mapping <code>BTCUSDT</code> → <code>BTC-USDT</code>. Up to 300 candles per bounded page with backwards pagination. Supports <code>1m</code>, <code>5m</code>, <code>15m</code>, <code>1h</code>, <code>6h</code> and <code>1d</code>. Rate limit 429/403.</td></tr>
+  <tr><td><code>bitstamp</code></td><td>Public API (<code>www.bitstamp.net</code>). Lowercase pair names (<code>BTCUSDT</code> → <code>btcusdt</code>). Up to 1000 candles per page with forward pagination. Supports <code>1m</code> to <code>1d</code> (not <code>1w</code> or <code>1M</code>). Rate limit 429/403.</td></tr>
 </table>
 <h3>Canonical data contract</h3>
 <p>Symbols are uppercase (<code>BTCUSDT</code>). Valid intervals are:</p>
@@ -191,7 +192,7 @@ printf 'BTC: %s\n' "$PRICE"
 
 # Query the daemon from a script
 btcpeek status --json | jq '.cooldowns'</code></pre>
-<p>With the daemon running, long-lived processes can use the public Go <code>client</code> package or talk to the local API directly. For in-process embedding use the public packages <code>provider</code>, <code>provider/binance</code>, <code>provider/bybit</code>, <code>provider/okx</code>, <code>provider/kraken</code>, <code>provider/coinbase</code>, <code>service</code>, <code>daemon</code>, <code>client</code> and <code>api</code> (see <code>docs/embedding.md</code>).</p>
+<p>With the daemon running, long-lived processes can use the public Go <code>client</code> package or talk to the local API directly. For in-process embedding use the public packages <code>provider</code>, <code>provider/binance</code>, <code>provider/bybit</code>, <code>provider/okx</code>, <code>provider/kraken</code>, <code>provider/coinbase</code>, <code>provider/bitstamp</code>, <code>service</code>, <code>daemon</code>, <code>client</code> and <code>api</code> (see <code>docs/embedding.md</code>).</p>
 
 <h2>10. Troubleshooting</h2>
 <table>

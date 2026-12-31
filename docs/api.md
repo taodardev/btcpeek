@@ -54,7 +54,7 @@ All endpoints accept `GET` only. Other methods return
 ## Timeouts
 
 - Upstream HTTP requests use a 10-second timeout (Binance, Bybit, OKX,
-  Kraken and Coinbase Exchange providers).
+  Kraken, Coinbase Exchange and Bitstamp providers).
 - The daemon HTTP server sets `ReadHeaderTimeout` to 5 seconds, `ReadTimeout`
   to 15 seconds and `IdleTimeout` to 60 seconds, and allows up to 3 seconds
   for graceful shutdown. It does not set a global write timeout.
@@ -94,7 +94,7 @@ Fields:
 - `timestamp`: quote observation time in UTC, encoded as RFC 3339 (with
   fractional seconds when present).
 - `provider`: source name (`binance`, `bybit`, `okx`, `kraken`, `coinbase`,
-  or a custom provider name).
+  `bitstamp`, or a custom provider name).
 - `cached`: `true` when no successful upstream fetch happened in this call.
   This includes memory cache hits, fresh disk cache hits, and stale fallback
   data.
@@ -111,8 +111,8 @@ Cache and stale behavior:
   providers fail. Callers that need to guarantee freshness must check
   `cached` and/or `timestamp` against their own threshold.
 - Provider rate limits (`429`/`418` on Binance, `429`/`403` on Bybit, OKX,
-  Kraken and Coinbase Exchange, with `Retry-After`) apply per-provider
-  cooldown; a limited
+  Kraken, Coinbase Exchange and Bitstamp, with `Retry-After`) apply
+  per-provider cooldown; a limited
   provider is skipped until the cooldown expires while other providers remain
   usable.
 
@@ -155,20 +155,22 @@ Behavior and validation:
 - Each provider translates the canonical symbol and interval to its native
   representation internally, so the request and response contract does not
   depend on the configured provider.
-- The Binance and Bybit providers request up to 1000 candles per call, OKX up
-  to 100, and Coinbase Exchange returns at most 300 candles per bounded call
-  (unbounded requests return the latest candles); Kraken returns at most the
-  last 720 candles for the requested interval. Binance, Bybit, OKX and
-  Coinbase Exchange paginate when `start` and/or `end` are provided (Coinbase
-  Exchange in backwards windows of up to 300 candles). Bybit, OKX and Coinbase
-  Exchange return candles newest-first (reversed by the provider into
-  chronological order); Kraken rows are already chronological and a wider
-  range may be truncated to the most recent 720 candles.
+- The Binance, Bybit and Bitstamp providers request up to 1000 candles per
+  call, OKX up to 100, and Coinbase Exchange returns at most 300 candles per
+  bounded call (unbounded requests return the latest candles); Kraken returns
+  at most the last 720 candles for the requested interval. Binance, Bybit,
+  OKX, Coinbase Exchange and Bitstamp paginate when `start` and/or `end` are
+  provided (Coinbase Exchange in backwards windows of up to 300 candles;
+  Bitstamp forward from `start`). Bybit, OKX and Coinbase Exchange return
+  candles newest-first (reversed by the provider into chronological order);
+  Kraken and Bitstamp rows are already chronological, and a wider Kraken range
+  may be truncated to the most recent 720 candles.
 - Providers translate canonical symbols and intervals internally (OKX and
-  Coinbase Exchange `BTCUSDT` → `BTC-USDT`, Kraken `BTCUSDT` → `XBTUSDT`);
-  unsupported symbols or intervals return an upstream error. Kraken does not
-  natively support `2h`, `6h` or `1M` intervals; Coinbase Exchange only
-  supports `1m`, `5m`, `15m`, `1h`, `6h` and `1d`.
+  Coinbase Exchange `BTCUSDT` → `BTC-USDT`, Kraken `BTCUSDT` → `XBTUSDT`,
+  Bitstamp `BTCUSDT` → `btcusdt`); unsupported symbols or intervals return an
+  upstream error. Kraken does not natively support `2h`, `6h` or `1M`
+  intervals; Coinbase Exchange only supports `1m`, `5m`, `15m`, `1h`, `6h` and
+  `1d`; Bitstamp does not support `1w` or `1M`.
 
 ### `GET /v1/status`
 

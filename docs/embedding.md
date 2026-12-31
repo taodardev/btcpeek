@@ -20,6 +20,8 @@ Module path: `github.com/taodardev/btcpeek` (Go 1.22+).
   implementation for failover.
 - `github.com/taodardev/btcpeek/provider/coinbase`: Coinbase Exchange public
   market-data implementation for failover.
+- `github.com/taodardev/btcpeek/provider/bitstamp`: Bitstamp public
+  market-data implementation for failover.
 - `github.com/taodardev/btcpeek/service`: shared cache, singleflight,
   failover, prefetch and push ingestion.
 - `github.com/taodardev/btcpeek/daemon`: local HTTP/JSON handler and
@@ -32,8 +34,8 @@ Module path: `github.com/taodardev/btcpeek` (Go 1.22+).
 Implement `provider.MarketProvider` and pass it to the service. This is the
 path for users with a low-latency WebSocket or direct market-data adapter.
 The default Binance provider uses anonymous public REST polling, and
-`provider/bybit`, `provider/okx`, `provider/kraken` and `provider/coinbase`
-are available for failover; custom providers can use any source available to
+`provider/bybit`, `provider/okx`, `provider/kraken`, `provider/coinbase` and
+`provider/bitstamp` are available for failover; custom providers can use any source available to
 the embedding program.
 
 ```go
@@ -180,7 +182,7 @@ func main() {
 ```
 
 Replace `binance.New("", nil)` with `bybit.New("", nil)`, `okx.New("", nil)`,
-`kraken.New("", nil)`, `coinbase.New("", nil)` or a custom provider such as
+`kraken.New("", nil)`, `coinbase.New("", nil)`, `bitstamp.New("", nil)` or a custom provider such as
 `MyFeed{}` from the first
 example if needed. `daemon.ListenAndServe` generates and publishes
 the authentication token and endpoint metadata, starts background prefetch,

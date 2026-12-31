@@ -25,6 +25,7 @@ import (
 	"github.com/taodardev/btcpeek/internal/storage"
 	"github.com/taodardev/btcpeek/provider"
 	"github.com/taodardev/btcpeek/provider/binance"
+	"github.com/taodardev/btcpeek/provider/bitstamp"
 	"github.com/taodardev/btcpeek/provider/bybit"
 	"github.com/taodardev/btcpeek/provider/coinbase"
 	"github.com/taodardev/btcpeek/provider/kraken"
@@ -473,6 +474,8 @@ func buildProviders(cfg *config.Config) ([]provider.MarketProvider, error) {
 			providers = append(providers, kraken.New("", nil))
 		case "coinbase":
 			providers = append(providers, coinbase.New("", nil))
+		case "bitstamp":
+			providers = append(providers, bitstamp.New("", nil))
 		default:
 			return nil, fmt.Errorf("unknown provider %q in configuration", name)
 		}

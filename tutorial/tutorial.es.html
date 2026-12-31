@@ -40,7 +40,7 @@
 <header>
   <p class="kicker">btcpeek · Motor de datos de mercado</p>
   <h1>Guía de uso</h1>
-  <p>CLI en Go para precios y velas de Bitcoin desde APIs públicas (Binance, Bybit, OKX, Kraken y Coinbase Exchange), con caché, daemon opcional y API local. Versión 0.5.0.</p>
+  <p>CLI en Go para precios y velas de Bitcoin desde APIs públicas (Binance, Bybit, OKX, Kraken, Coinbase Exchange y Bitstamp), con caché, daemon opcional y API local. Versión 0.6.0.</p>
 </header>
 
 <h2>1. Qué es btcpeek</h2>
@@ -115,14 +115,14 @@ btcpeek help</code></pre>
 <pre><code>{
   "default_symbol": "BTCUSDT",
   "watch_symbols": ["BTCUSDT", "ETHUSDT"],
-  "providers": ["binance", "bybit", "okx", "kraken", "coinbase"],
+  "providers": ["binance", "bybit", "okx", "kraken", "coinbase", "bitstamp"],
   "cache_ttl": "30s"
 }</code></pre>
 <table>
   <tr><th>Campo</th><th>Descripción</th></tr>
   <tr><td><code>default_symbol</code></td><td>Par usado si no se pasa <code>--symbol</code>. Por defecto <code>BTCUSDT</code>.</td></tr>
   <tr><td><code>watch_symbols</code></td><td>Opcional; por defecto <code>[default_symbol]</code>. El daemon los prefetch y <code>warm</code> los refresca.</td></tr>
-  <tr><td><code>providers</code></td><td>Orden de prioridad. Valores: <code>binance</code>, <code>bybit</code>, <code>okx</code>, <code>kraken</code>, <code>coinbase</code>. Por defecto <code>["binance"]</code>. Un nombre desconocido es error de configuración.</td></tr>
+  <tr><td><code>providers</code></td><td>Orden de prioridad. Valores: <code>binance</code>, <code>bybit</code>, <code>okx</code>, <code>kraken</code>, <code>coinbase</code>, <code>bitstamp</code>. Por defecto <code>["binance"]</code>. Un nombre desconocido es error de configuración.</td></tr>
   <tr><td><code>cache_ttl</code></td><td>Duración Go (p. ej. <code>30s</code>, <code>2m</code>, <code>1h</code>), no negativa. <code>0s</code> desactiva caché fresca y prefetch; el stale sigue disponible como último recurso.</td></tr>
 </table>
 <p>Los símbolos se normalizan a mayúsculas y sin espacios; <code>watch_symbols</code> se deduplica.</p>
@@ -168,6 +168,7 @@ curl --unix-socket "$XDG_RUNTIME_DIR/btcpeek/btcpeek.sock" \
   <tr><td><code>okx</code></td><td>API v5 (<code>www.okx.com</code>). Símbolos con guion (<code>BTCUSDT</code> → <code>BTC-USDT</code>). Hasta 100 velas por página con paginación. Rate limit 429/403 y código 50011.</td></tr>
   <tr><td><code>kraken</code></td><td>API pública. Mapeo <code>BTCUSDT</code> → <code>XBTUSDT</code>. Devuelve como máximo las últimas 720 velas del intervalo. No soporta <code>2h</code>, <code>6h</code> ni <code>1M</code>.</td></tr>
   <tr><td><code>coinbase</code></td><td>API pública de Coinbase Exchange (<code>api.exchange.coinbase.com</code>). Mapeo <code>BTCUSDT</code> → <code>BTC-USDT</code>. Hasta 300 velas por página acotada con paginación hacia atrás. Soporta <code>1m</code>, <code>5m</code>, <code>15m</code>, <code>1h</code>, <code>6h</code> y <code>1d</code>. Rate limit 429/403.</td></tr>
+  <tr><td><code>bitstamp</code></td><td>API pública (<code>www.bitstamp.net</code>). Pares en minúsculas (<code>BTCUSDT</code> → <code>btcusdt</code>). Hasta 1000 velas por página con paginación hacia delante. Soporta <code>1m</code> a <code>1d</code> (no <code>1w</code> ni <code>1M</code>). Rate limit 429/403.</td></tr>
 </table>
 <h3>Contrato canónico de datos</h3>
 <p>Los símbolos se pasan en mayúsculas (<code>BTCUSDT</code>). Los intervalos válidos son:</p>
@@ -191,7 +192,7 @@ printf 'BTC: %s\n' "$PRICE"
 
 # Consultar el daemon desde un script
 btcpeek status --json | jq '.cooldowns'</code></pre>
-<p>Con el daemon en marcha, un proceso de larga duración puede usar el paquete público <code>client</code> de Go o hablar directamente con la API local. Para incrustar el servicio en una aplicación Go están los paquetes <code>provider</code>, <code>provider/binance</code>, <code>provider/bybit</code>, <code>provider/okx</code>, <code>provider/kraken</code>, <code>provider/coinbase</code>, <code>service</code>, <code>daemon</code>, <code>client</code> y <code>api</code> (ver <code>docs/embedding.md</code>).</p>
+<p>Con el daemon en marcha, un proceso de larga duración puede usar el paquete público <code>client</code> de Go o hablar directamente con la API local. Para incrustar el servicio en una aplicación Go están los paquetes <code>provider</code>, <code>provider/binance</code>, <code>provider/bybit</code>, <code>provider/okx</code>, <code>provider/kraken</code>, <code>provider/coinbase</code>, <code>provider/bitstamp</code>, <code>service</code>, <code>daemon</code>, <code>client</code> y <code>api</code> (ver <code>docs/embedding.md</code>).</p>
 
 <h2>10. Resolución de problemas</h2>
 <table>

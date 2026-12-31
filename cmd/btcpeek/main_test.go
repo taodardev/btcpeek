@@ -152,15 +152,15 @@ func TestWarmFailed(t *testing.T) {
 }
 
 func TestBuildProviders(t *testing.T) {
-	cfg := &config.Config{Providers: []string{"binance", "bybit", "okx", "kraken", "coinbase"}}
+	cfg := &config.Config{Providers: []string{"binance", "bybit", "okx", "kraken", "coinbase", "bitstamp"}}
 	providers, err := buildProviders(cfg)
 	if err != nil {
 		t.Fatalf("buildProviders: %v", err)
 	}
-	if len(providers) != 5 {
-		t.Fatalf("len = %d, want 5", len(providers))
+	if len(providers) != 6 {
+		t.Fatalf("len = %d, want 6", len(providers))
 	}
-	want := []string{"binance", "bybit", "okx", "kraken", "coinbase"}
+	want := []string{"binance", "bybit", "okx", "kraken", "coinbase", "bitstamp"}
 	for i, name := range want {
 		if providers[i].Name() != name {
 			t.Errorf("providers[%d].Name() = %q, want %q", i, providers[i].Name(), name)

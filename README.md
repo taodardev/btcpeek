@@ -21,7 +21,7 @@ new data sources can be added without touching the rest of the application.
 - MIT licensed.
 
 The default data sources are anonymous public REST polling (Binance primary,
-with Bybit, OKX, Kraken and Coinbase Exchange available for failover). It is
+with Bybit, OKX, Kraken, Coinbase Exchange and Bitstamp available for failover). It is
 not a tick-by-tick market feed; users with their own low-latency source can
 inject a custom provider or push quotes through `service.Service.Ingest`.
 
@@ -29,7 +29,7 @@ inject a custom provider or push quotes through `service.Service.Ingest`.
 
 - Go 1.22 or newer.
 - Outbound HTTPS access to the configured provider for fresh data. All bundled
-  providers (Binance, Bybit, OKX, Kraken and Coinbase Exchange) use public
+  providers (Binance, Bybit, OKX, Kraken, Coinbase Exchange and Bitstamp) use public
   endpoints and require no API keys.
 
 ## Install
@@ -194,7 +194,7 @@ The file is `config.json` inside the configuration directory:
 {
   "default_symbol": "BTCUSDT",
   "watch_symbols": ["BTCUSDT"],
-  "providers": ["binance", "bybit", "okx", "kraken", "coinbase"],
+  "providers": ["binance", "bybit", "okx", "kraken", "coinbase", "bitstamp"],
   "cache_ttl": "30s"
 }
 ```
@@ -203,8 +203,8 @@ The file is `config.json` inside the configuration directory:
 - `watch_symbols`: optional; defaults to `[default_symbol]`. The daemon
   prefetches these symbols and `warm` refreshes them.
 - `providers`: provider priority list. Supported values: `binance`, `bybit`,
-  `okx`, `kraken`, `coinbase`. The built-in default is `["binance"]`; add
-  `"bybit"`, `"okx"`, `"kraken"` and/or `"coinbase"` for automatic failover.
+  `okx`, `kraken`, `coinbase`, `bitstamp`. The built-in default is `["binance"]`; add
+  `"bybit"`, `"okx"`, `"kraken"`, `"coinbase"` and/or `"bitstamp"` for automatic failover.
   An unknown provider name is a configuration error.
 - `cache_ttl`: Go duration syntax (for example `30s`, `2m`, `1h`). It must not
   be negative. A value of `0s` disables fresh caching and background
@@ -235,7 +235,7 @@ Windows it writes `btcpeek.endpoint` and `btcpeek.lock` in the data directory.
 ## Embedding
 
 The public packages (`provider`, `provider/binance`, `provider/bybit`,
-`provider/okx`, `provider/kraken`, `provider/coinbase`, `service`, `daemon`,
+`provider/okx`, `provider/kraken`, `provider/coinbase`, `provider/bitstamp`, `service`, `daemon`,
 `client`, `api`) can
 be imported by other Go programs. See
 [docs/embedding.md](docs/embedding.md) for a custom provider, push ingestion,
@@ -293,6 +293,7 @@ btcpeek/
 ├── daemon/             Resident HTTP server, Unix socket and TCP transport
 ├── provider/           MarketProvider contract, fallback, cooldown state
 │   ├── binance/        Binance public market-data provider
+│   ├── bitstamp/       Bitstamp public market-data provider
 │   ├── bybit/          Bybit public market-data provider
 │   ├── okx/            OKX public market-data provider
 │   ├── kraken/         Kraken public market-data provider
@@ -321,8 +322,8 @@ go test -race ./...
 go test -bench=. ./service ./client
 ```
 
-Optional live smoke tests hit the public Binance, Bybit, OKX, Kraken and
-Coinbase Exchange endpoints and are excluded from the default test run:
+Optional live smoke tests hit the public Binance, Bybit, OKX, Kraken,
+Coinbase Exchange and Bitstamp endpoints and are excluded from the default test run:
 
 ```sh
 go test -tags=live ./provider/...
