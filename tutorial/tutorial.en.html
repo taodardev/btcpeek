@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>btcpeek - Usage Guide</title>
+<style>
+  :root { --accent: #e8890c; --ink: #1c1e21; --muted: #5b6470; --bg: #ffffff; --soft: #f6f7f9; --line: #d9dee5; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 32px 24px 64px; max-width: 900px; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 16px; margin-bottom: 28px; }
+  header .kicker { color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; margin: 0 0 4px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  header p { color: var(--muted); margin: 4px 0 0; }
+  h2 { font-size: 22px; margin: 36px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 22px 0 8px; }
+  p { margin: 8px 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; background: var(--soft);
+         padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto;
+        page-break-inside: avoid; }
+  pre code { background: none; padding: 0; font-size: 13.5px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 14.5px; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .note { background: #fff6e8; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 14px 0; page-break-inside: avoid; }
+  .muted { color: var(--muted); }
+  @media print {
+    body { max-width: none; padding: 0; font-size: 12.5px; }
+    h2 { page-break-after: avoid; }
+    a { color: inherit; text-decoration: none; }
+    @page { margin: 16mm 14mm; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <p class="kicker">btcpeek · Market data engine</p>
+  <h1>Usage Guide</h1>
+  <p>Go CLI for Bitcoin prices and candles from public APIs (Binance, Bybit, OKX and Kraken), with caching, an optional daemon and a local API. Version 0.4.0.</p>
+</header>
+
+<h2>1. What is btcpeek</h2>
+<p><code>btcpeek</code> is a command-line tool that fetches crypto prices and historical candles from public providers without API keys. It is designed as a <strong>data engine for other programs</strong> (scripts, status bars, frontends) and as a direct CLI.</p>
+<ul>
+  <li>Static binaries for Linux and Windows, no external dependencies.</li>
+  <li>Local TTL cache (default 30s) and stale fallback when every provider fails.</li>
+  <li>Optional daemon (<code>serve</code>) with a versioned local HTTP API and thin client.</li>
+  <li>Automatic failover across providers with per-provider rate-limit cooldowns.</li>
+  <li>Deterministic outputs for scripts: human-readable text, <code>--raw</code> (value only) or <code>--json</code>.</li>
+</ul>
+
+<h2>2. Download and install</h2>
+<p>Download the binary for your platform from GitHub releases:</p>
+<pre><code>https://github.com/taodardev/btcpeek/releases</code></pre>
+<table>
+  <tr><th>File</th><th>Platform</th></tr>
+  <tr><td><code>btcpeek-linux-amd64</code></td><td>Linux x86_64</td></tr>
+  <tr><td><code>btcpeek-linux-arm64</code></td><td>Linux ARM64</td></tr>
+  <tr><td><code>btcpeek-windows-amd64.exe</code></td><td>Windows x86_64</td></tr>
+</table>
+<p>On Linux, make it executable:</p>
+<pre><code>chmod +x btcpeek-linux-amd64
+./btcpeek-linux-amd64 now</code></pre>
+<p>Or build it with Go 1.22+:</p>
+<pre><code>go install github.com/taodardev/btcpeek/cmd/btcpeek@latest</code></pre>
+
+<h2>3. Quick start</h2>
+<pre><code># Current price (human-readable)
+btcpeek now
+# BTCUSDT: 95420.50 (binance)
+
+# Scalar value only, ideal for scripts
+btcpeek now --raw
+# 95420.50
+
+# Machine-readable JSON with snake_case keys
+btcpeek now --json
+# {"symbol":"BTCUSDT","price":95420.50,"timestamp":"2026-01-01T00:00:00Z","provider":"binance","cached":false}
+
+# Another pair
+btcpeek now --symbol ETHUSDT --raw</code></pre>
+<ul>
+  <li><code>--raw</code> prints only the requested scalar with a trailing newline and no extra text.</li>
+  <li><code>--json</code> uses English <code>snake_case</code> keys, a dot decimal separator and no exponent notation.</li>
+  <li>Diagnostics and errors go to <code>stderr</code>; <code>stdout</code> stays clean for scripts.</li>
+  <li>Exit codes: <code>0</code> success, <code>1</code> runtime/config/daemon error, <code>2</code> usage error.</li>
+</ul>
+
+<h2>4. Commands</h2>
+<pre><code>btcpeek now [--raw | --json] [--symbol SYMBOL]
+btcpeek warm [--strict] [--symbol SYMBOL]...
+btcpeek serve
+btcpeek status [--json]
+btcpeek help</code></pre>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>now</code></td><td>Current price. Uses the daemon as a thin client when running; otherwise disk cache and providers.</td></tr>
+  <tr><td><code>warm</code></td><td>Refreshes configured symbols (or <code>--symbol</code> ones). With the daemon running it shares its cache and rate-limit state. <code>--strict</code> exits <code>1</code> when any quote came from stale cache.</td></tr>
+  <tr><td><code>serve</code></td><td>Runs the resident daemon in the foreground until Ctrl+C/SIGTERM.</td></tr>
+  <tr><td><code>status</code></td><td>Daemon diagnostics (optional <code>--json</code>): providers, TTL, symbols, cached entries, used weight, cooldowns and cache freshness.</td></tr>
+  <tr><td><code>stats</code> / <code>sync</code></td><td>Reserved for historical analysis; not implemented yet.</td></tr>
+</table>
+<div class="note"><code>--raw</code> and <code>--json</code> are mutually exclusive (usage error when combined). They are accepted before or after the subcommand; <code>status</code> accepts <code>--json</code> before or after. Other commands reject output flags.</div>
+
+<h3>Prices and formatting</h3>
+<p>Prices print deterministically without exponent notation: values ≥ 0.01 keep at least two decimals and up to eight (trimming trailing zeros), smaller values use up to ten significant digits. The same representation is used in text, <code>--raw</code> and <code>--json</code>.</p>
+<p>A fresh cache entry is served without network access for <code>cache_ttl</code>. If providers fail and a previous quote exists, <code>now</code> returns it with <code>cached=true</code> (stale).</p>
+
+<h2>5. Configuration</h2>
+<p>Configuration is optional. File: <code>config.json</code> inside the configuration directory.</p>
+<pre><code>{
+  "default_symbol": "BTCUSDT",
+  "watch_symbols": ["BTCUSDT", "ETHUSDT"],
+  "providers": ["binance", "bybit", "okx", "kraken"],
+  "cache_ttl": "30s"
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>Description</th></tr>
+  <tr><td><code>default_symbol</code></td><td>Pair used when <code>--symbol</code> is omitted. Defaults to <code>BTCUSDT</code>.</td></tr>
+  <tr><td><code>watch_symbols</code></td><td>Optional; defaults to <code>[default_symbol]</code>. The daemon prefetches them and <code>warm</code> refreshes them.</td></tr>
+  <tr><td><code>providers</code></td><td>Priority list. Values: <code>binance</code>, <code>bybit</code>, <code>okx</code>, <code>kraken</code>. Defaults to <code>["binance"]</code>. An unknown name is a configuration error.</td></tr>
+  <tr><td><code>cache_ttl</code></td><td>Go duration (e.g. <code>30s</code>, <code>2m</code>, <code>1h</code>), not negative. <code>0s</code> disables fresh caching and prefetch; stale data remains available as a last resort.</td></tr>
+</table>
+<p>Symbols are trimmed and uppercased; <code>watch_symbols</code> is deduplicated.</p>
+
+<h2>6. Directories (XDG)</h2>
+<table>
+  <tr><th>Purpose</th><th>Linux</th><th>Windows</th></tr>
+  <tr><td>Config</td><td><code>~/.config/btcpeek</code></td><td><code>%AppData%\btcpeek</code></td></tr>
+  <tr><td>Cache</td><td><code>~/.cache/btcpeek</code></td><td><code>%LocalAppData%\btcpeek\cache</code></td></tr>
+  <tr><td>Data</td><td><code>~/.local/share/btcpeek</code></td><td><code>%LocalAppData%\btcpeek\data</code></td></tr>
+  <tr><td>Daemon runtime</td><td><code>$XDG_RUNTIME_DIR/btcpeek</code> or data directory</td><td>Data directory</td></tr>
+</table>
+<p><code>XDG_CONFIG_HOME</code>, <code>XDG_CACHE_HOME</code>, <code>XDG_DATA_HOME</code> and <code>XDG_RUNTIME_DIR</code> are honored. <code>btcpeek</code> never writes to the current directory or directly into <code>$HOME</code>.</p>
+
+<h2>7. Daemon and local API</h2>
+<pre><code>btcpeek serve</code></pre>
+<p>The daemon keeps an in-memory cache, coalesces concurrent identical requests (singleflight), prefetches <code>watch_symbols</code>, reuses HTTPS connections and centralizes per-provider rate-limit state. An instance lock (<code>btcpeek.lock</code>) guarantees a single daemon per user.</p>
+<ul>
+  <li><strong>Linux:</strong> Unix socket <code>$XDG_RUNTIME_DIR/btcpeek/btcpeek.sock</code> (mode <code>0600</code>), token in <code>btcpeek.token</code>.</li>
+  <li><strong>Windows:</strong> loopback TCP on <code>127.0.0.1:&lt;random port&gt;</code>, with token and address published in a single <code>btcpeek.endpoint</code> JSON file.</li>
+  <li>Every endpoint (including <code>/healthz</code>) requires the <code>X-Btcpeek-Token</code> header.</li>
+</ul>
+<h3>Endpoints</h3>
+<table>
+  <tr><th>Endpoint</th><th>Description</th></tr>
+  <tr><td><code>GET /v1/price?symbol=BTCUSDT</code></td><td>Current quote. Add <code>refresh=1</code> (or <code>true</code>) to force an upstream fetch.</td></tr>
+  <tr><td><code>GET /v1/klines?symbol=BTCUSDT&amp;interval=1h&amp;start=...&amp;end=...</code></td><td>OHLCV candles for a pair and RFC 3339 range.</td></tr>
+  <tr><td><code>GET /v1/status</code></td><td>Diagnostics: <code>providers</code>, <code>ttl</code>, <code>symbols</code>, <code>cached_entries</code>, <code>used_weight</code>, optional <code>rate_limited_until</code>, <code>cooldowns</code>, <code>fresh_until</code>, <code>provider_health</code>.</td></tr>
+  <tr><td><code>GET /healthz</code></td><td>Liveness: <code>{"ok":true}</code> (requires token).</td></tr>
+</table>
+<h3>curl example</h3>
+<pre><code>TOKEN=$(cat "$XDG_RUNTIME_DIR/btcpeek/btcpeek.token")
+curl --unix-socket "$XDG_RUNTIME_DIR/btcpeek/btcpeek.sock" \
+  -H "X-Btcpeek-Token: $TOKEN" \
+  "http://btcpeek/v1/price?symbol=BTCUSDT"</code></pre>
+<p>Errors use JSON: <code>{"error":{"code":"...","message":"..."}}</code>. Codes: <code>400 invalid_request</code> (missing/unsupported interval, invalid timestamps or <code>start &gt; end</code>), <code>401 unauthorized</code>, <code>405 method_not_allowed</code>, <code>429 rate_limited</code>, <code>502 upstream_error</code>.</p>
+
+<h2>8. Providers and failover</h2>
+<table>
+  <tr><th>Provider</th><th>Notes</th></tr>
+  <tr><td><code>binance</code></td><td>Public endpoint <code>data-api.binance.vision</code>. Up to 1000 candles per page with pagination.</td></tr>
+  <tr><td><code>bybit</code></td><td>v5 spot API (<code>api.bybit.com</code>). Same symbols. Newest-first candles reversed; pagination. Rate limit 429/403.</td></tr>
+  <tr><td><code>okx</code></td><td>v5 API (<code>www.okx.com</code>). Hyphenated symbols (<code>BTCUSDT</code> → <code>BTC-USDT</code>). Up to 100 candles per page with pagination. Rate limit 429/403 and code 50011.</td></tr>
+  <tr><td><code>kraken</code></td><td>Public API. Symbol mapping <code>BTCUSDT</code> → <code>XBTUSDT</code>. Returns at most the last 720 candles per interval. Does not support <code>2h</code>, <code>6h</code> or <code>1M</code>.</td></tr>
+</table>
+<h3>Canonical data contract</h3>
+<p>Symbols are uppercase (<code>BTCUSDT</code>). Valid intervals are:</p>
+<p><code>1m</code>, <code>3m</code>, <code>5m</code>, <code>15m</code>, <code>30m</code>, <code>1h</code>, <code>2h</code>, <code>4h</code>, <code>6h</code>, <code>12h</code>, <code>1d</code>, <code>1w</code>, <code>1M</code> (case-sensitive: <code>1m</code> minutes, <code>1M</code> months).</p>
+<ul>
+  <li>Each provider translates canonical symbols and intervals to its native representation internally.</li>
+  <li>Providers are tried in order; a rate-limited one enters cooldown for its <code>Retry-After</code> (default 30s) and the next provider is tried.</li>
+  <li>If all fail and a previous quote exists, it is returned with <code>cached=true</code>.</li>
+</ul>
+
+<h2>9. Scripting examples</h2>
+<pre><code># Price for a status bar (no daemon)
+PRICE=$(btcpeek now --raw)
+printf 'BTC: %s\n' "$PRICE"
+
+# Cron every minute to keep the cache warm
+* * * * * btcpeek warm >/dev/null 2>&1
+
+# Strict cron: fails when data is not fresh
+* * * * * btcpeek warm --strict >/dev/null 2>&1
+
+# Query the daemon from a script
+btcpeek status --json | jq '.cooldowns'</code></pre>
+<p>With the daemon running, long-lived processes can use the public Go <code>client</code> package or talk to the local API directly. For in-process embedding use the public packages <code>provider</code>, <code>provider/binance</code>, <code>provider/bybit</code>, <code>provider/okx</code>, <code>provider/kraken</code>, <code>service</code>, <code>daemon</code>, <code>client</code> and <code>api</code> (see <code>docs/embedding.md</code>).</p>
+
+<h2>10. Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>What to check</th></tr>
+  <tr><td><code>daemon is not running</code></td><td><code>btcpeek serve</code> is not active or runtime metadata is missing. <code>now</code> and <code>warm</code> still work without a daemon.</td></tr>
+  <tr><td>Unexpected <code>cached=true</code></td><td>The last provider attempt failed and a previous quote was served. Check <code>status</code> (cooldowns) and connectivity; use <code>warm --strict</code> to detect it.</td></tr>
+  <tr><td><code>429 rate_limited</code></td><td>A provider is in cooldown or all are limited. Wait for <code>retry_after</code>; add more providers in <code>providers</code>.</td></tr>
+  <tr><td><code>400 invalid_request</code> on klines</td><td>Make sure <code>interval</code> is canonical and <code>start &lt;= end</code> (RFC 3339).</td></tr>
+  <tr><td>"unsupported interval" error</td><td>The selected provider does not support that interval (e.g. Kraken with <code>2h</code>). Try another provider or interval.</td></tr>
+</table>
+
+<h2>11. Quick reference</h2>
+<ul>
+  <li>Repository: <code>https://github.com/taodardev/btcpeek</code></li>
+  <li>Releases: <code>https://github.com/taodardev/btcpeek/releases</code></li>
+  <li>Full HTTP contract: <code>docs/api.md</code></li>
+  <li>Embedding and custom providers: <code>docs/embedding.md</code></li>
+  <li>License: MIT</li>
+</ul>
+</body>
+</html>
