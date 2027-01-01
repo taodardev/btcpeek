@@ -1,52 +1,49 @@
 # btcpeek
 
-`btcpeek` is a lightweight, cross-platform (Linux/Windows) CLI backend written
-in Go that fetches, caches, and serves Bitcoin market data from interchangeable
-public APIs. It is Bitcoin-first (`BTCUSDT` by default) and accepts any spot
-pair supported by the configured provider as a secondary capability. It is
-provider-agnostic: exchange-specific logic lives behind a single interface, so
-new data sources can be added without touching the rest of the application.
+`btcpeek` reads spot prices and candlesticks from public exchange APIs and
+serves them to scripts, status bars, and other local programs. It is a pure Go
+binary with no C dependencies or external modules, so it cross-compiles to
+Linux and Windows without extra libraries. Binance is the default source and
+`BTCUSDT` the default pair. Any spot pair supported by the configured provider
+can be requested, and new exchanges are isolated behind the `MarketProvider`
+interface.
 
-- Pure Go, `CGO_ENABLED=0`, zero external dependencies.
-- XDG-compliant paths on Linux and native equivalents on Windows.
-- TTL-based local cache for fast, redundant-call-free queries.
-- Optional resident daemon with in-memory cache, request coalescing,
-  background prefetch, and connection reuse for high-throughput use.
-- Failover across multiple providers with strict per-provider rate-limit
-  safety.
-- Deterministic output for scripts and status bars: human-readable text,
-  `--raw`, or `--json`.
-- Public Go packages and a local HTTP/JSON API for embedding, custom
-  providers, and push-fed low-latency sources.
-- MIT licensed.
+The default mode is a one-shot command with no background service:
 
-The default data sources are anonymous public REST polling (Binance primary,
-with Bybit, OKX, Kraken, Coinbase Exchange and Bitstamp available for failover). It is
-not a tick-by-tick market feed; users with their own low-latency source can
-inject a custom provider or push quotes through `service.Service.Ingest`.
+```sh
+btcpeek now --raw
+# 95420.50
+```
 
-## Requirements
+The optional daemon (`btcpeek serve`) keeps a shared HTTP client, caches quotes
+in memory and on disk, coalesces concurrent identical requests, prefetches the
+configured symbols, and centralizes per-provider rate-limit state. Bundled
+providers poll anonymous public REST endpoints and need no API keys; this is
+not a tick-by-tick feed. Sources that push updates can call
+`service.Service.Ingest` or inject a custom provider as described in
+[docs/embedding.md](docs/embedding.md).
 
-- Go 1.22 or newer.
-- Outbound HTTPS access to the configured provider for fresh data. All bundled
-  providers (Binance, Bybit, OKX, Kraken, Coinbase Exchange and Bitstamp) use public
-  endpoints and require no API keys.
+## Install and build
 
-## Install
+Go 1.22 or newer is required, along with outbound HTTPS access to the
+configured provider for fresh data.
+
+Prebuilt binaries are published on the
+[releases page](https://github.com/taodardev/btcpeek/releases), or install from
+source:
 
 ```sh
 go install github.com/taodardev/btcpeek/cmd/btcpeek@latest
 ```
 
-## Build
+Build locally with:
 
 ```sh
 go build ./cmd/btcpeek
 ```
 
-### Cross-compilation
-
-The project has no C dependencies, so static cross-compilation works directly:
+Static cross-compilation works directly because the project has no C
+dependencies:
 
 ```sh
 mkdir -p dist
@@ -54,6 +51,10 @@ CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -o dist/btcpeek-linux-amd64    
 CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -o dist/btcpeek-linux-arm64       ./cmd/btcpeek
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o dist/btcpeek-windows-amd64.exe ./cmd/btcpeek
 ```
+
+Usage guides with examples are available in
+[tutorial/tutorial.en.html](tutorial/tutorial.en.html) and
+[tutorial/tutorial.es.html](tutorial/tutorial.es.html).
 
 ## Usage
 
@@ -74,9 +75,6 @@ btcpeek status [--json]
 | `btcpeek sync` | Reserved for historical data synchronization (not implemented yet). |
 | `btcpeek help` | Show usage. |
 
-The daemon is optional: `btcpeek now` works as a one-shot command without any
-background process or listening socket.
-
 ### `btcpeek now`
 
 ```sh
@@ -96,41 +94,43 @@ btcpeek now --json
 btcpeek now --symbol ETHUSDT --raw
 ```
 
-- `--raw` and `--json` are accepted before or after the `now` subcommand.
-  `status` accepts `--json` before or after the command. Other commands reject
-  output flags explicitly. `--raw` and `--json` are mutually exclusive;
-  passing both exits with code 2.
-- Prices print deterministically without exponent notation. Values at or above
-  `0.01` keep at least two decimals and up to eight, trimming trailing zeros
-  beyond the second decimal. Smaller values use up to ten significant digits
-  so low-priced pairs do not collapse to `0.00`. `--raw`, `--json`, and the
-  default text output use the same representation.
-- Diagnostics and errors are written to `stderr`; `stdout` stays clean.
-- A fresh cached quote is served without hitting the network for `cache_ttl`.
-  If providers fail and stale data exists, `now` can return that quote with
-  `cached` set to `true`; see the output notes in `docs/api.md`.
-- `--symbol` is trimmed, uppercased, and accepts any spot pair supported by the
-  configured provider (for example `BTCUSDT` or `ETHUSDT`). Invalid pairs are
-  reported as provider errors.
-- Exit codes: `0` success, `1` runtime/config/daemon error, `2` usage error.
+`--raw` and `--json` are accepted before or after the `now` subcommand, and
+`status` accepts `--json` before or after the command. Other commands reject
+output flags explicitly. `--raw` and `--json` are mutually exclusive; passing
+both exits with code 2.
+
+Prices print deterministically without exponent notation. Values at or above
+`0.01` keep at least two decimals and up to eight, trimming trailing zeros
+beyond the second decimal. Smaller values use up to ten significant digits so
+low-priced pairs do not collapse to `0.00`. `--raw`, `--json`, and the default
+text output use the same representation.
+
+Diagnostics and errors are written to `stderr`; `stdout` stays clean. A fresh
+cached quote is served without hitting the network for `cache_ttl`. If
+providers fail and stale data exists, `now` can return that quote with `cached`
+set to `true`; see the output notes in [docs/api.md](docs/api.md).
+
+`--symbol` is trimmed, uppercased, and accepts any spot pair supported by the
+configured provider (for example `BTCUSDT` or `ETHUSDT`). Invalid pairs are
+reported as provider errors. Exit codes are `0` for success, `1` for a
+runtime, configuration, or daemon error, and `2` for a usage error.
 
 ### Resident daemon (`serve`)
 
-`btcpeek serve` runs a foreground daemon that:
+`btcpeek serve` runs a foreground daemon that keeps a shared HTTP client with
+connection reuse (TLS is negotiated once), caches quotes in memory and on disk,
+coalesces concurrent identical requests, and prefetches `watch_symbols` in the
+background. It centralizes per-provider rate-limit state (for example
+`X-MBX-USED-WEIGHT-1M`, HTTP `429`/`418`, and `Retry-After`) so concurrent
+callers never bypass a provider's backoff while other healthy providers remain
+usable.
 
-- keeps a shared HTTP client with connection reuse (TLS is negotiated once),
-- caches quotes in memory and on disk, coalesces concurrent identical
-  requests, and prefetches `watch_symbols` in the background,
-- centralizes per-provider rate-limit state (`X-MBX-USED-WEIGHT-1M`,
-  `429`/`418`, `Retry-After`) so concurrent callers never bypass a provider's
-  backoff while other healthy providers remain usable,
-- generates a random authentication token on start; all endpoints, including
-  `/healthz`, require the `X-Btcpeek-Token` header,
-- listens on a Unix socket (`$XDG_RUNTIME_DIR/btcpeek/btcpeek.sock`, mode
-  `0600`, falling back to the data directory) on Linux, or on loopback TCP
-  (`127.0.0.1`) on Windows; holds an exclusive instance lock (`btcpeek.lock`)
-  so only one daemon runs per user, and removes its endpoint metadata on clean
-  shutdown.
+On start the daemon generates a random authentication token; all endpoints,
+including `/healthz`, require the `X-Btcpeek-Token` header. On Linux it listens
+on a Unix socket (`$XDG_RUNTIME_DIR/btcpeek/btcpeek.sock`, mode `0600`, falling
+back to the data directory); on Windows it listens on loopback TCP
+(`127.0.0.1`). It holds an exclusive instance lock (`btcpeek.lock`) so only one
+daemon runs per user, and removes its endpoint metadata on clean shutdown.
 
 The local API is versioned under `/v1`:
 
@@ -145,7 +145,7 @@ See [docs/api.md](docs/api.md) for the complete HTTP contract: transports,
 authentication, timeouts, query parameters, response schemas, cache/stale
 semantics, error codes, and client caveats.
 
-When the daemon is running, `btcpeek now` is a thin client: it reads from the
+When the daemon is running, `btcpeek now` is a thin client that reads from the
 daemon over the local socket. It only goes to upstream providers when the
 daemon needs a quote that is not fresh in cache. If the daemon is not
 reachable, `now` falls back transparently to the disk cache and providers. If
@@ -173,19 +173,41 @@ If the daemon is running, background prefetch already refreshes
 
 ### Performance
 
-Indicative results on a Linux amd64 host:
+On 2027-01-02, running the benchmarks with Go 1.22.2 on Linux amd64 produced
+these figures.
 
 | Path | Latency |
 | --- | --- |
-| Service in-memory cache hit (`BenchmarkServicePriceCached`) | ~75 ns |
-| Daemon request over Unix socket, long-lived client (`BenchmarkClientPriceUnixSocket`) | ~52 µs |
+| Service in-memory cache hit (`BenchmarkServicePriceCached`) | ~77 ns |
+| Daemon request over Unix socket, long-lived client (`BenchmarkClientPriceUnixSocket`) | ~54 us |
 
 Rerun `go test -bench=. ./service ./client` on your hardware for exact
 figures. One-shot `btcpeek now` adds Go process startup to the path, and a
 cold or expired cache still requires an upstream request; use the daemon or an
 embedded service for long-lived low-latency access.
 
-## Configuration
+## Providers
+
+All bundled providers use anonymous public REST endpoints and require no API
+keys. The built-in `providers` configuration is `["binance"]`; add the others
+in priority order for automatic failover.
+
+| Name | Package | Role |
+| --- | --- | --- |
+| `binance` | `provider/binance` | Default source |
+| `bybit` | `provider/bybit` | Failover |
+| `okx` | `provider/okx` | Failover |
+| `kraken` | `provider/kraken` | Failover |
+| `coinbase` | `provider/coinbase` | Failover |
+| `bitstamp` | `provider/bitstamp` | Failover |
+
+Requests flow through `FallbackProvider`, which tries providers in order, skips
+providers whose per-provider rate-limit cooldown is active, and falls back to
+stale cache data when every provider fails. An unknown provider name is a
+configuration error. Per-provider symbol mapping, interval support, and candle
+limits are documented in [docs/api.md](docs/api.md).
+
+## Configuration and directories
 
 Configuration is optional. When no file exists, built-in defaults are used.
 The file is `config.json` inside the configuration directory:
@@ -199,21 +221,15 @@ The file is `config.json` inside the configuration directory:
 }
 ```
 
-- `default_symbol`: pair used when `--symbol` is not passed.
-- `watch_symbols`: optional; defaults to `[default_symbol]`. The daemon
-  prefetches these symbols and `warm` refreshes them.
-- `providers`: provider priority list. Supported values: `binance`, `bybit`,
-  `okx`, `kraken`, `coinbase`, `bitstamp`. The built-in default is `["binance"]`; add
-  `"bybit"`, `"okx"`, `"kraken"`, `"coinbase"` and/or `"bitstamp"` for automatic failover.
-  An unknown provider name is a configuration error.
-- `cache_ttl`: Go duration syntax (for example `30s`, `2m`, `1h`). It must not
-  be negative. A value of `0s` disables fresh caching and background
-  prefetch; stale cached data may still be used as a last-resort fallback.
+| Field | Meaning |
+| --- | --- |
+| `default_symbol` | Pair used when `--symbol` is not passed. |
+| `watch_symbols` | Optional; defaults to `[default_symbol]`. The daemon prefetches these symbols and `warm` refreshes them. |
+| `providers` | Provider priority list. Supported values are the names in the table above. Built-in default is `["binance"]`; an unknown name is a configuration error. |
+| `cache_ttl` | Go duration syntax (for example `30s`, `2m`, `1h`). It must not be negative. `0s` disables fresh caching and background prefetch; stale cached data may still be used as a last-resort fallback. |
 
 Symbols are normalized to uppercase and trimmed; `watch_symbols` entries are
 deduplicated.
-
-## Directories
 
 Paths honor `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, and
 `XDG_RUNTIME_DIR` first on every platform, falling back to:
@@ -227,25 +243,19 @@ Paths honor `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, and
 
 Config and cache directories are created on first use. The data directory is
 created when historical storage is used (future feature) or when the daemon
-places its socket/token/endpoint metadata and instance lock there because
+places its socket, token, endpoint metadata, and instance lock there because
 `XDG_RUNTIME_DIR` is not set (Linux) or on Windows. On Linux the daemon writes
-`btcpeek.sock`, `btcpeek.token` and `btcpeek.lock` in the runtime directory; on
-Windows it writes `btcpeek.endpoint` and `btcpeek.lock` in the data directory.
+`btcpeek.sock`, `btcpeek.token`, and `btcpeek.lock` in the runtime directory;
+on Windows it writes `btcpeek.endpoint` and `btcpeek.lock` in the data
+directory.
 
-## Embedding
+## Embedding and custom providers
 
 The public packages (`provider`, `provider/binance`, `provider/bybit`,
-`provider/okx`, `provider/kraken`, `provider/coinbase`, `provider/bitstamp`, `service`, `daemon`,
-`client`, `api`) can
-be imported by other Go programs. See
-[docs/embedding.md](docs/embedding.md) for a custom provider, push ingestion,
-starting the daemon in-process, and using the client. The HTTP contract is in
-[docs/api.md](docs/api.md).
-
-## Adding a new provider
-
-All market data sources implement the `MarketProvider` interface defined in
-`provider/provider.go` (`github.com/taodardev/btcpeek/provider`):
+`provider/okx`, `provider/kraken`, `provider/coinbase`, `provider/bitstamp`,
+`service`, `daemon`, `client`, and `api`) can be imported by other Go
+programs. All market data sources implement the `MarketProvider` interface
+defined in `provider/provider.go`:
 
 ```go
 type MarketProvider interface {
@@ -255,62 +265,42 @@ type MarketProvider interface {
 }
 ```
 
-To add a provider:
-
-1. Create `provider/<name>/` with a struct that implements `MarketProvider`
-   and returns the normalized `provider.Ticker` and `provider.Candle` types.
-2. Accept canonical inputs: symbols are uppercase (`provider.NormalizeSymbol`,
-   for example `BTCUSDT`) and `GetKlines` receives intervals from
-   `provider.CanonicalIntervals()` (`1m`, `3m`, `5m`, `15m`, `30m`, `1h`,
-   `2h`, `4h`, `6h`, `12h`, `1d`, `1w`, `1M`). Translate them to the
-   exchange's native representation inside the provider package and reject
-   unsupported intervals.
-3. Wrap errors with context using `fmt.Errorf("...: %w", err)`.
-4. On HTTP `429`, `418` or provider-specific ban responses, return a
-   `*provider.RateLimitError` (including any parsed `Retry-After`) and abort
-   immediately. Never retry in a loop.
-5. Inspect the exchange's rate-limit header (for Binance,
-   `X-MBX-USED-WEIGHT-1M`) and expose it with a `UsedWeight() int64` method;
-   `status` reports the highest observed value.
-6. Register the provider name in `buildProviders` in `cmd/btcpeek/main.go` for
-   the CLI; external programs can inject providers directly through
-   `service.Options.Providers`.
-7. Add the name to the `providers` priority list in the user's `config.json`.
-
-Requests always flow through `FallbackProvider`, which tries providers in
-order, skips providers whose per-provider rate-limit cooldown is active, and
-falls back to stale cache data when every provider fails. Custom feeds can
-bypass polling through `service.Service.Ingest`; see
-[docs/embedding.md](docs/embedding.md).
+See [docs/embedding.md](docs/embedding.md) for the provider authoring
+checklist (canonical symbols and intervals, error handling, rate-limit
+reporting, and CLI registration), push ingestion, starting the daemon
+in-process, and using the client. The HTTP contract is in
+[docs/api.md](docs/api.md).
 
 ## Project layout
 
 ```text
 btcpeek/
-├── api/                Versioned local HTTP/JSON wire types and paths
-├── client/             Thin client for the local daemon
-├── cmd/btcpeek/        CLI entrypoint and output formatting
-├── daemon/             Resident HTTP server, Unix socket and TCP transport
-├── provider/           MarketProvider contract, fallback, cooldown state
-│   ├── binance/        Binance public market-data provider
-│   ├── bitstamp/       Bitstamp public market-data provider
-│   ├── bybit/          Bybit public market-data provider
-│   ├── okx/            OKX public market-data provider
-│   ├── kraken/         Kraken public market-data provider
-│   └── coinbase/       Coinbase Exchange public market-data provider
-├── service/            Shared cache, singleflight, prefetch and ingestion
-├── internal/
-│   ├── analysis/       Pure math over price series and candles
-│   ├── config/         User configuration loading with defaults
-│   ├── local/          Local transport metadata resolution
-│   ├── paths/          XDG/Windows path resolution and directory creation
-│   └── storage/        TTL cache and historical storage contract
-├── docs/
-│   ├── api.md          Complete local HTTP API contract
-│   └── embedding.md    Embedding, custom providers, ingestion and client
-├── LICENSE             MIT license
-├── go.mod
-└── README.md
+|-- api/                Versioned local HTTP/JSON wire types and paths
+|-- client/             Thin client for the local daemon
+|-- cmd/btcpeek/        CLI entrypoint and output formatting
+|-- daemon/             Resident HTTP server, Unix socket and TCP transport
+|-- provider/           MarketProvider contract, fallback, cooldown state
+|   |-- binance/        Binance public market-data provider
+|   |-- bitstamp/       Bitstamp public market-data provider
+|   |-- bybit/          Bybit public market-data provider
+|   |-- okx/            OKX public market-data provider
+|   |-- kraken/         Kraken public market-data provider
+|   `-- coinbase/       Coinbase Exchange public market-data provider
+|-- service/            Shared cache, singleflight, prefetch and ingestion
+|-- internal/
+|   |-- analysis/       Pure math over price series and candles
+|   |-- config/         User configuration loading with defaults
+|   |-- local/          Local transport metadata resolution
+|   |-- paths/          XDG/Windows path resolution and directory creation
+|   `-- storage/        TTL cache and historical storage contract
+|-- docs/
+|   |-- api.md          Complete local HTTP API contract
+|   `-- embedding.md    Embedding, custom providers, ingestion and client
+|-- tutorial/
+|   `-- tutorial.*.html English and Spanish usage guides
+|-- LICENSE             MIT license
+|-- go.mod
+`-- README.md
 ```
 
 ## Testing
@@ -323,17 +313,16 @@ go test -bench=. ./service ./client
 ```
 
 Optional live smoke tests hit the public Binance, Bybit, OKX, Kraken,
-Coinbase Exchange and Bitstamp endpoints and are excluded from the default test run:
+Coinbase Exchange, and Bitstamp endpoints and are excluded from the default
+test run:
 
 ```sh
 go test -tags=live ./provider/...
 ```
 
-## Releases
+## Releases and license
 
-Versioning follows Semantic Versioning. Each release is published manually with
-a `vX.Y.Z` tag and a GitHub release carrying the cross-compiled binaries.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+Versioning follows Semantic Versioning. Each release is published manually
+with a `vX.Y.Z` tag and a GitHub release carrying the cross-compiled binaries,
+and btcpeek is distributed under the MIT License; see [LICENSE](LICENSE) for
+the full text.

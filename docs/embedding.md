@@ -83,11 +83,23 @@ intervals from `provider.CanonicalIntervals()` (`1m`, `3m`, `5m`, `15m`,
 them to their native representation internally and reject unsupported
 intervals. Use `provider.IsCanonicalInterval` to validate the set.
 
-When a provider receives HTTP `429` or `418`, it should return a
-`*provider.RateLimitError` with `RetryAfter`; `FallbackProvider` skips that
-provider until the cooldown expires and continues with the next one. If every
-provider is skipped or fails because of rate limiting, `FallbackProvider`
-returns `*provider.AllRateLimitedError` wrapping the combined provider error.
+Providers return normalized `provider.Ticker` and `provider.Candle` values and
+wrap upstream or parsing errors with context using
+`fmt.Errorf("...: %w", err)`. When a provider receives HTTP `429`, `418`, or a
+provider-specific ban response, it returns a `*provider.RateLimitError` with
+the parsed `RetryAfter` and aborts immediately without retry loops.
+`FallbackProvider` skips that provider until the cooldown expires and
+continues with the next one. If every provider is skipped or fails because of
+rate limiting, `FallbackProvider` returns `*provider.AllRateLimitedError`
+wrapping the combined provider error. A provider that exposes exchange
+rate-limit weight headers (for Binance, `X-MBX-USED-WEIGHT-1M`) exposes them
+through `UsedWeight() int64`; `btcpeek status` reports the highest observed
+value.
+
+To expose a new provider in the CLI, register its name in `buildProviders` in
+`cmd/btcpeek/main.go` and add that name to `providers` in `config.json`.
+External programs can inject providers directly through
+`service.Options.Providers` without registering them.
 
 ### Service options and cache semantics
 
