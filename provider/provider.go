@@ -29,6 +29,10 @@ type Candle struct {
 	Volume   float64   `json:"volume"`
 }
 
+// ErrUnsupportedSymbol identifies symbols that a provider cannot map to its
+// native market representation.
+var ErrUnsupportedSymbol = errors.New("unsupported symbol")
+
 // MarketProvider is implemented by every market data source. Callers pass
 // symbols in canonical form (uppercase, see NormalizeSymbol) and kline
 // intervals from CanonicalIntervals; providers translate canonical values to
