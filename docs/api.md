@@ -172,6 +172,13 @@ Behavior and validation:
   intervals; Coinbase Exchange only supports `1m`, `5m`, `15m`, `1h`, `6h` and
   `1d`; Bitstamp does not support `1w` or `1M`.
 
+The `btcpeek probe` CLI command measures cold price-request latency directly
+against each bundled provider. It does not use the daemon, its cache, its
+cooldown state or this HTTP API. When at least one provider responds, its
+recommendation retains Binance as the full canonical-interval fallback unless
+Binance was rate-limited or did not support the probed symbol. Probe results do
+not measure kline latency or provider-specific candle coverage.
+
 ### `GET /v1/status`
 
 Returns service diagnostics as JSON:

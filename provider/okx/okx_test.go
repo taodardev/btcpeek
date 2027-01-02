@@ -317,8 +317,8 @@ func TestMapSymbol(t *testing.T) {
 		}
 	}
 	for _, symbol := range []string{"", "BTC", "USDT", "NOPE", "???"} {
-		if _, err := mapSymbol(symbol); err == nil {
-			t.Errorf("mapSymbol(%q): expected error", symbol)
+		if _, err := mapSymbol(symbol); !errors.Is(err, provider.ErrUnsupportedSymbol) {
+			t.Errorf("mapSymbol(%q) error = %v, want ErrUnsupportedSymbol", symbol, err)
 		}
 	}
 }

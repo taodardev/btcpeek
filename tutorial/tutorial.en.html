@@ -95,6 +95,7 @@ btcpeek now --symbol ETHUSDT --raw</code></pre>
 btcpeek warm [--strict] [--symbol SYMBOL]...
 btcpeek serve
 btcpeek status [--json]
+btcpeek probe [--json] [--symbol SYMBOL]
 btcpeek help</code></pre>
 <table>
   <tr><th>Command</th><th>What it does</th></tr>
@@ -102,9 +103,18 @@ btcpeek help</code></pre>
   <tr><td><code>warm</code></td><td>Refreshes configured symbols (or <code>--symbol</code> ones). With the daemon running it shares its cache and rate-limit state. <code>--strict</code> exits <code>1</code> when any quote came from stale cache.</td></tr>
   <tr><td><code>serve</code></td><td>Runs the resident daemon in the foreground until Ctrl+C/SIGTERM.</td></tr>
   <tr><td><code>status</code></td><td>Daemon diagnostics (optional <code>--json</code>): providers, TTL, symbols, cached entries, used weight, cooldowns and cache freshness.</td></tr>
+  <tr><td><code>probe</code></td><td>Cold price-request latency across all bundled providers, with a suggested local provider order. Optional <code>--json</code> and <code>--symbol</code>.</td></tr>
   <tr><td><code>stats</code> / <code>sync</code></td><td>Reserved for historical analysis; not implemented yet.</td></tr>
 </table>
-<div class="note"><code>--raw</code> and <code>--json</code> are mutually exclusive (usage error when combined). They are accepted before or after the subcommand; <code>status</code> accepts <code>--json</code> before or after. Other commands reject output flags.</div>
+<div class="note"><code>--raw</code> and <code>--json</code> are mutually exclusive for <code>now</code> (usage error when combined). Output flags are accepted before or after <code>now</code>; <code>status</code> and <code>probe</code> accept <code>--json</code>. Other commands reject output flags.</div>
+
+<h3>Provider network probe</h3>
+<pre><code>btcpeek probe
+btcpeek probe --json
+btcpeek probe --symbol ETHUSDT</code></pre>
+<p>The probe makes five price requests per bundled provider in round-robin order, up to 30 public requests. Each request uses a new HTTP transport to approximate a cold one-shot connection, with a 5-second attempt timeout and a 3-minute overall limit. Ctrl+C cancels the run. A rate-limited provider is not sampled again during that run.</p>
+<p>The report shows attempts, successes, minimum/median/maximum latency, status and the last error. Fully successful providers are recommended before partial ones, sorted by median within each group. Rate-limited, unsupported and unresponsive providers are excluded. When at least one provider responds, Binance is retained as a fallback if necessary to preserve complete canonical-interval coverage, unless it was rate-limited or did not support the probed symbol.</p>
+<p>The recommendation optimizes cold price requests, not kline latency or candle coverage. Copy <code>recommended_providers</code> manually into <code>providers</code> in <code>config.json</code>; the probe never writes configuration and does not use the daemon, cache or fallback state. JSON output includes <code>symbol</code>, <code>samples</code>, <code>results</code> and <code>recommended_providers</code>.</p>
 
 <h3>Prices and formatting</h3>
 <p>Prices print deterministically without exponent notation: values ≥ 0.01 keep at least two decimals and up to eight (trimming trailing zeros), smaller values use up to ten significant digits. The same representation is used in text, <code>--raw</code> and <code>--json</code>.</p>

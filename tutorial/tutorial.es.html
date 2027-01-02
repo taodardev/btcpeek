@@ -95,6 +95,7 @@ btcpeek now --symbol ETHUSDT --raw</code></pre>
 btcpeek warm [--strict] [--symbol SYMBOL]...
 btcpeek serve
 btcpeek status [--json]
+btcpeek probe [--json] [--symbol SYMBOL]
 btcpeek help</code></pre>
 <table>
   <tr><th>Comando</th><th>Qué hace</th></tr>
@@ -102,9 +103,18 @@ btcpeek help</code></pre>
   <tr><td><code>warm</code></td><td>Refresca los símbolos configurados (o los de <code>--symbol</code>). Con el daemon activo comparte su caché y estado de rate limit. <code>--strict</code> sale con código <code>1</code> si algún precio vino de caché stale.</td></tr>
   <tr><td><code>serve</code></td><td>Arranca el daemon residente en primer plano hasta Ctrl+C/SIGTERM.</td></tr>
   <tr><td><code>status</code></td><td>Diagnóstico del daemon (<code>--json</code> opcional): proveedores, TTL, símbolos, entradas cacheadas, peso usado, cooldowns y frescura de caché.</td></tr>
+  <tr><td><code>probe</code></td><td>Latencia de precio con conexión nueva en todos los proveedores incluidos, con un orden local sugerido. Admite <code>--json</code> y <code>--symbol</code>.</td></tr>
   <tr><td><code>stats</code> / <code>sync</code></td><td>Reservados para análisis histórico; no implementados aún.</td></tr>
 </table>
-<div class="note"><code>--raw</code> y <code>--json</code> son mutuamente exclusivos (error de uso si se combinan). Se aceptan antes o después del subcomando en <code>now</code> y <code>status</code> acepta <code>--json</code>. Otros comandos rechazan flags de salida.</div>
+<div class="note"><code>--raw</code> y <code>--json</code> son mutuamente exclusivos para <code>now</code> (error de uso si se combinan). Los flags de salida se aceptan antes o después de <code>now</code>; <code>status</code> y <code>probe</code> aceptan <code>--json</code>. Otros comandos rechazan flags de salida.</div>
+
+<h3>Sonda de red de proveedores</h3>
+<pre><code>btcpeek probe
+btcpeek probe --json
+btcpeek probe --symbol ETHUSDT</code></pre>
+<p>La sonda hace cinco peticiones de precio por proveedor en rondas alternadas, hasta 30 peticiones públicas. Cada petición usa un transporte HTTP nuevo para aproximar una conexión fría del modo one-shot, con 5 segundos de espera por intento y 3 minutos como límite total. Ctrl+C cancela la ejecución. Un proveedor limitado por rate limit deja de muestrearse durante esa ejecución.</p>
+<p>El informe muestra intentos, aciertos, latencia mínima/mediana/máxima, estado y último error. Los proveedores con todas las muestras correctas se recomiendan antes que los parciales, ordenados por mediana dentro de cada grupo. Los proveedores limitados, los símbolos no soportados y los que no responden quedan excluidos. Si responde al menos un proveedor, Binance se conserva como respaldo cuando sea necesario para mantener la cobertura completa de intervalos canónicos, salvo que haya quedado limitado o no soporte el símbolo sondeado.</p>
+<p>La recomendación optimiza peticiones de precio en frío, no la latencia de velas ni su cobertura. Copia manualmente <code>recommended_providers</code> en el campo <code>providers</code> de <code>config.json</code>; la sonda nunca escribe configuración ni usa el daemon, la caché o el estado de fallback. La salida JSON incluye <code>symbol</code>, <code>samples</code>, <code>results</code> y <code>recommended_providers</code>.</p>
 
 <h3>Precios y formato</h3>
 <p>Los precios se imprimen sin notación científica: valores ≥ 0.01 conservan al menos dos decimales y hasta ocho (recortando ceros sobrantes); valores menores usan hasta diez dígitos significativos. El mismo formato se usa en texto, <code>--raw</code> y <code>--json</code>.</p>

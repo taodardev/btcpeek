@@ -113,6 +113,7 @@ func TestUnsupportedGlobalFlagsRejected(t *testing.T) {
 		{"json warm", []string{"--json", "warm"}},
 		{"raw serve", []string{"--raw", "serve"}},
 		{"raw status", []string{"--raw", "status"}},
+		{"raw probe", []string{"--raw", "probe"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

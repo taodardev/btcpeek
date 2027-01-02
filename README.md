@@ -63,6 +63,7 @@ btcpeek now [--raw | --json] [--symbol SYMBOL]
 btcpeek warm [--strict] [--symbol SYMBOL]...
 btcpeek serve
 btcpeek status [--json]
+btcpeek probe [--json] [--symbol SYMBOL]
 ```
 
 | Command | Description |
@@ -71,6 +72,7 @@ btcpeek status [--json]
 | `btcpeek warm` | Refresh the configured symbols through the daemon when running, otherwise the disk cache. Add `--strict` to fail when any quote comes from stale cache. |
 | `btcpeek serve` | Run the resident daemon until interrupted. |
 | `btcpeek status` | Show daemon diagnostics (or report that it is not running/reachable). |
+| `btcpeek probe` | Measure cold price-request latency across all bundled providers and suggest a local provider order. |
 | `btcpeek stats` | Reserved for historical analysis (not implemented yet). |
 | `btcpeek sync` | Reserved for historical data synchronization (not implemented yet). |
 | `btcpeek help` | Show usage. |
@@ -94,10 +96,10 @@ btcpeek now --json
 btcpeek now --symbol ETHUSDT --raw
 ```
 
-`--raw` and `--json` are accepted before or after the `now` subcommand, and
-`status` accepts `--json` before or after the command. Other commands reject
-output flags explicitly. `--raw` and `--json` are mutually exclusive; passing
-both exits with code 2.
+`--raw` and `--json` are accepted before or after the `now` subcommand; `status`
+and `probe` accept `--json` before or after the command. Other commands reject
+output flags explicitly. `--raw` and `--json` are mutually exclusive for `now`;
+passing both exits with code 2.
 
 Prices print deterministically without exponent notation. Values at or above
 `0.01` keep at least two decimals and up to eight, trimming trailing zeros
@@ -114,6 +116,43 @@ set to `true`; see the output notes in [docs/api.md](docs/api.md).
 configured provider (for example `BTCUSDT` or `ETHUSDT`). Invalid pairs are
 reported as provider errors. Exit codes are `0` for success, `1` for a
 runtime, configuration, or daemon error, and `2` for a usage error.
+
+### Provider network probe (`probe`)
+
+`btcpeek probe` helps choose a provider order for the current network. It uses
+the configured `default_symbol`, or the pair passed with `--symbol`:
+
+```sh
+btcpeek probe
+btcpeek probe --json
+btcpeek probe --symbol ETHUSDT
+```
+
+The probe makes five price requests to each bundled provider in round-robin
+order, up to 30 public requests in total. Every request uses a new HTTP
+transport to approximate the cold DNS/TLS path of a one-shot invocation. Each
+attempt has a 5-second timeout and the whole probe is limited to 3 minutes;
+Ctrl+C cancels it. A rate-limited provider is not sampled again during that
+run. The probe bypasses the daemon, cache and fallback orchestrator, and never
+writes configuration or provider-health state.
+
+The report includes attempts, successes, minimum/median/maximum latency, status
+and the last error. Statuses distinguish complete (`ok`), partial, failed,
+unsupported-symbol and rate-limited outcomes. Fully successful providers are
+recommended first, followed by partially successful ones; each group is sorted
+by median latency with provider-name tie-breaking. Rate-limited providers and
+providers without a successful request are omitted. When at least one provider
+responds, Binance is retained at the end if necessary to preserve a fallback
+with complete canonical-interval coverage, unless it was rate-limited or did
+not support the probed symbol. This recommendation optimizes cold price
+requests, not kline latency or candle coverage.
+
+The default output is a table followed by a `recommended_providers` array to
+copy manually into `providers` in `config.json`. `--json` emits `symbol`,
+`samples`, `results` and `recommended_providers`; durations use Go duration
+strings and provider errors appear as `last_error`. Exit code is `0` when at
+least one provider responds, `1` when every provider fails or the probe cannot
+complete, and `2` for usage errors.
 
 ### Resident daemon (`serve`)
 
@@ -184,7 +223,8 @@ these figures.
 Rerun `go test -bench=. ./service ./client` on your hardware for exact
 figures. One-shot `btcpeek now` adds Go process startup to the path, and a
 cold or expired cache still requires an upstream request; use the daemon or an
-embedded service for long-lived low-latency access.
+embedded service for long-lived low-latency access. These are in-process Go
+benchmarks; use `btcpeek probe` to compare upstream provider network latency.
 
 ## Providers
 

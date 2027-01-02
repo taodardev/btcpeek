@@ -81,7 +81,12 @@ via `provider.NormalizeSymbol`). `GetKlines` receives canonical symbols and
 intervals from `provider.CanonicalIntervals()` (`1m`, `3m`, `5m`, `15m`,
 `30m`, `1h`, `2h`, `4h`, `6h`, `12h`, `1d`, `1w`, `1M`); providers translate
 them to their native representation internally and reject unsupported
-intervals. Use `provider.IsCanonicalInterval` to validate the set.
+intervals. Use `provider.IsCanonicalInterval` to validate the set. Providers
+that cannot map a symbol to their native market representation return an error
+wrapping `provider.ErrUnsupportedSymbol`; callers can identify that case with
+`errors.Is` instead of matching error text. The `btcpeek probe` command uses
+this classification, but its benchmarking implementation is internal;
+embedding programs can measure `MarketProvider.GetCurrentPrice` directly.
 
 Providers return normalized `provider.Ticker` and `provider.Candle` values and
 wrap upstream or parsing errors with context using

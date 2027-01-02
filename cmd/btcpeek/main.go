@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -71,6 +72,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		sub = append(sub, args[1:]...)
 		sub = append(sub, global...)
 		return runStatus(sub, stdout, stderr)
+	case "probe":
+		sub := make([]string, 0, len(args)-1+len(global))
+		sub = append(sub, args[1:]...)
+		sub = append(sub, global...)
+		return runProbe(sub, stdout, stderr)
 	case "stats":
 		if rejectGlobals(args[0], global, stderr) {
 			return 2
@@ -112,6 +118,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  btcpeek warm [--strict] [--symbol SYMBOL]...")
 	fmt.Fprintln(w, "  btcpeek serve")
 	fmt.Fprintln(w, "  btcpeek status [--json]")
+	fmt.Fprintln(w, "  btcpeek probe [--json] [--symbol SYMBOL]")
 	fmt.Fprintln(w, "  btcpeek stats   (not implemented yet)")
 	fmt.Fprintln(w, "  btcpeek sync    (not implemented yet)")
 	fmt.Fprintln(w, "  btcpeek help")
@@ -460,25 +467,35 @@ func loadConfig() (*config.Config, error) {
 	return config.Load(filepath.Join(dir, config.FileName))
 }
 
+var supportedProviderNames = [...]string{"binance", "bybit", "okx", "kraken", "coinbase", "bitstamp"}
+
+func newProvider(name string, client *http.Client) (provider.MarketProvider, error) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "binance":
+		return binance.New("", client), nil
+	case "bybit":
+		return bybit.New("", client), nil
+	case "okx":
+		return okx.New("", client), nil
+	case "kraken":
+		return kraken.New("", client), nil
+	case "coinbase":
+		return coinbase.New("", client), nil
+	case "bitstamp":
+		return bitstamp.New("", client), nil
+	default:
+		return nil, fmt.Errorf("unknown provider %q in configuration", name)
+	}
+}
+
 func buildProviders(cfg *config.Config) ([]provider.MarketProvider, error) {
 	var providers []provider.MarketProvider
 	for _, name := range cfg.Providers {
-		switch strings.ToLower(strings.TrimSpace(name)) {
-		case "binance":
-			providers = append(providers, binance.New("", nil))
-		case "bybit":
-			providers = append(providers, bybit.New("", nil))
-		case "okx":
-			providers = append(providers, okx.New("", nil))
-		case "kraken":
-			providers = append(providers, kraken.New("", nil))
-		case "coinbase":
-			providers = append(providers, coinbase.New("", nil))
-		case "bitstamp":
-			providers = append(providers, bitstamp.New("", nil))
-		default:
-			return nil, fmt.Errorf("unknown provider %q in configuration", name)
+		p, err := newProvider(name, nil)
+		if err != nil {
+			return nil, err
 		}
+		providers = append(providers, p)
 	}
 	if len(providers) == 0 {
 		return nil, errors.New("no providers configured")

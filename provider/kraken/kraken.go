@@ -72,7 +72,7 @@ func mapSymbol(symbol string) (string, error) {
 		if strings.HasSuffix(symbol, quote) {
 			base := strings.TrimSuffix(symbol, quote)
 			if !validAsset(base) {
-				return "", fmt.Errorf("unsupported symbol %q", symbol)
+				return "", fmt.Errorf("%w %q", provider.ErrUnsupportedSymbol, symbol)
 			}
 			if base == "BTC" {
 				base = "XBT"
@@ -84,7 +84,7 @@ func mapSymbol(symbol string) (string, error) {
 			return base + mappedQuote, nil
 		}
 	}
-	return "", fmt.Errorf("unsupported symbol %q", symbol)
+	return "", fmt.Errorf("%w %q", provider.ErrUnsupportedSymbol, symbol)
 }
 
 func validAsset(asset string) bool {
