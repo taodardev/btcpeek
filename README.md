@@ -285,11 +285,14 @@ btcpeek/
 |   |-- bybit/          Bybit public market-data provider
 |   |-- okx/            OKX public market-data provider
 |   |-- kraken/         Kraken public market-data provider
-|   `-- coinbase/       Coinbase Exchange public market-data provider
+|   |-- coinbase/       Coinbase Exchange public market-data provider
+|   `-- internal/
+|       `-- httpjson/   Shared provider HTTP/JSON helpers
 |-- service/            Shared cache, singleflight, prefetch and ingestion
 |-- internal/
 |   |-- analysis/       Pure math over price series and candles
 |   |-- config/         User configuration loading with defaults
+|   |-- fileutil/       Atomic file-writing helpers
 |   |-- local/          Local transport metadata resolution
 |   |-- paths/          XDG/Windows path resolution and directory creation
 |   `-- storage/        TTL cache and historical storage contract
